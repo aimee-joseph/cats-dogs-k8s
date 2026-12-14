@@ -17,23 +17,18 @@ jobs:
       - name: Login to Docker Hub
         shell: powershell
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          Write-Host "Username received: $env:DOCKERHUB_USERNAME"
-
           $token = $env:DOCKERHUB_TOKEN.Trim()
-          Write-Host "Token received: $($token.Length) characters"
 
-          if ([string]::IsNullOrWhiteSpace($env:DOCKERHUB_USERNAME)) {
-            throw "Docker Hub username is missing"
-          }
+          Write-Host "Docker Hub username: aimee13"
+          Write-Host "Token received: $($token.Length) characters"
 
           if ([string]::IsNullOrWhiteSpace($token)) {
             throw "Docker Hub token is missing"
           }
 
-          $token | docker login --username $env:DOCKERHUB_USERNAME --password-stdin
+          $token | docker login --username aimee13 --password-stdin
 
           if ($LASTEXITCODE -ne 0) {
             throw "Docker Hub login failed"
