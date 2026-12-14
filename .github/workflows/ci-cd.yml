@@ -1,0 +1,73 @@
+
+name: Cats vs Dogs CI/CD
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-test-publish-deploy:
+    runs-on: [self-hosted, Windows, X64]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        shell: powershell
+        run: |
+          $env:DOCKERHUB_TOKEN | docker login -u $env:DOCKERHUB_USERNAME --password-stdin
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Docker image
+        shell: powershell
+        run: |
+          docker build -t aimee13/cats-vs-dogs:${{ github.sha }} .
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Test application
+        shell: powershell
+        run: |
+          docker run -d --name cats-dogs-test -p 8081:80 aimee13/cats-vs-dogs:${{ github.sha }}
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          try {
+            Start-Sleep -Seconds 5
+            $response = Invoke-WebRequest http://localhost:8081 -UseBasicParsing
+            if ($response.StatusCode -ne 200) {
+              throw "Application test failed"
+            }
+            Write-Host "Application test passed!"
+          }
+          finally {
+            docker rm -f cats-dogs-test
+          }
+
+      - name: Publish Docker image
+        shell: powershell
+        run: |
+          docker push aimee13/cats-vs-dogs:${{ github.sha }}
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          docker tag aimee13/cats-vs-dogs:${{ github.sha }} aimee13/cats-vs-dogs:latest
+          docker push aimee13/cats-vs-dogs:latest
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Deploy to Kubernetes
+        shell: powershell
+        run: |
+          kubectl set image deployment/cats-dogs cats-dogs=aimee13/cats-vs-dogs:${{ github.sha }}
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          kubectl rollout status deployment/cats-dogs --timeout=180s
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Verify deployment
+        shell: powershell
+        run: |
+          kubectl get pods -l app=cats-dogs
+          kubectl get deployment cats-dogs
