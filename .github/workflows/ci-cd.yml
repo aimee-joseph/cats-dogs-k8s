@@ -19,16 +19,11 @@ jobs:
         env:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          $token = $env:DOCKERHUB_TOKEN.Trim()
-
-          Write-Host "Docker Hub username: aimee13"
-          Write-Host "Token received: $($token.Length) characters"
-
-          if ([string]::IsNullOrWhiteSpace($token)) {
+          if ([string]::IsNullOrWhiteSpace($env:DOCKERHUB_TOKEN)) {
             throw "Docker Hub token is missing"
           }
 
-          $token | docker login --username aimee13 --password-stdin
+          cmd.exe /d /c 'echo %DOCKERHUB_TOKEN%| docker login --username aimee13 --password-stdin'
 
           if ($LASTEXITCODE -ne 0) {
             throw "Docker Hub login failed"
